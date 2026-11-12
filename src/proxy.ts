@@ -1,33 +1,50 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { updateSession } from '@/utils/supabase/middleware'
 
 export const config = {
-  matcher: [
-    /*
-     * Match all request paths except:
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     * - public folder
-     */
-    '/((?!_next/static|_next/image|favicon.ico|public).*)',
-  ],
+  matcher: ['/:path*'],
 }
 
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname
-  // Job handlers verify the user's JWT and the API checks superadmin access.
-  // Let them return JSON auth errors instead of redirecting fetches to HTML.
+
+  // This deployment is public and read-only. Block server-action POSTs as well
+  // as legacy mutation APIs before Next.js can invoke their handlers.
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return NextResponse.json(
+      { error: 'This dashboard is read-only.' },
+      {
+        status: 405,
+        headers: { Allow: 'GET, HEAD' },
+      }
+    )
+  }
+
   if (
-    pathname === '/api/study-quick/jobs' ||
-    pathname.startsWith('/api/study-quick/jobs/') ||
-    pathname === '/api/external-image-replacement-jobs' ||
-    pathname.startsWith('/api/external-image-replacement-jobs/') ||
-    pathname === '/api/images/file-upload/prepare' ||
-    pathname === '/api/images/file-upload/complete'
+    pathname.startsWith('/_next/') ||
+    [
+      '/',
+      '/overview',
+      '/api/overview',
+      '/icon',
+      '/apple-icon',
+      '/favicon.ico',
+      '/file.svg',
+      '/globe.svg',
+      '/next.svg',
+      '/vercel.svg',
+      '/window.svg',
+    ].includes(pathname)
   ) {
     return NextResponse.next()
   }
-  // Update Supabase session, handles auth redirects
-  return await updateSession(request)
+
+  if (pathname.startsWith('/api/')) {
+    return NextResponse.json(
+      { error: 'This endpoint is not available on the public dashboard.' },
+      { status: 404 }
+    )
+  }
+
+  // Legacy admin and authentication URLs lead back to the public overview.
+  return NextResponse.redirect(new URL('/overview', request.url))
 }

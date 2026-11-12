@@ -2,12 +2,69 @@
 
 A Next.js project built with modern web technologies.
 
+## Public, read-only dashboard
+
+This checkout serves the public dashboard at `/overview`; `/` redirects there.
+Visitors do not sign in. The dashboard shows public content, activity summaries,
+and anonymous member labels. Caption previews, date filters, timezone selection,
+and theme controls only change the view.
+
+The public data endpoint is `GET /api/overview`. By default it serves the
+bundled, anonymized teaching snapshot from `chucklesome-local-supabase`.
+The dataset is dated October 19, 2026 and includes public history from March 3, 2025. Choose Last 7 days, Last 30 days, All dates, or an inclusive custom
+From/To range. Presets end on the latest dataset date. The selected timezone
+controls date boundaries, daily chart buckets, and displayed times, including
+daylight saving changes. Summary numbers, activity mix, charts, and member
+rankings all use that range. Popular captions must have been created within
+the range; their likes, shares, and screenshots are latest snapshot totals,
+not historical engagement totals.
+
+The deployed site needs no database credentials, local Supabase process, or
+connection to your computer. Its bundled snapshot contains public caption
+previews, public record totals, and timestamp/member-label pairs for the full
+public activity history. The full SQL dump, private tables, contacts, original
+profile IDs, and credentials are not copied. Profile records are not queried.
+Exports are validated against a strict field allowlist before they are saved.
+
+To refresh the bundled data, start the identified local Supabase project and run:
+
+```sh
+npm run dashboard:import -- --source ../chucklesome-local-supabase
+npm run build
+```
+
+The import reads the source project's configuration, the teaching bundle's
+`PRIVACY_REPORT.json`, and the local public connection in `.env.local`. It uses
+only anonymous read permissions and checks that every exported activity count
+matches the database count. It writes
+`src/data/chucklesome-public-snapshot.json.gz` atomically. The compressed data
+is bundled with the overview API through Next.js output file tracing. Redeploy the app to
+publish a refreshed snapshot; this import is never run by Vercel or during builds.
+
+The deployment rejects write methods, including legacy Server Action requests,
+and disables the old admin APIs. Old admin and sign-in URLs redirect to the
+public overview.
+
+API date filters are `days=7` (or `30`), `range=all`, or a paired
+`startDate=YYYY-MM-DD&endDate=YYYY-MM-DD`, plus `timeZone` (default `UTC`).
+The response includes the effective inclusive dates and available date bounds
+in `range`. Invalid, reversed, out-of-bounds, or over-2,000-day custom ranges
+return HTTP 400.
+
+For an optional live source, set `DASHBOARD_DATA_SOURCE=live` alongside the
+hosted `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`,
+then redeploy. A legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY` is also supported.
+Live mode uses a cookie-free client and the existing anonymous database
+permissions, with no privileged fallback. It rejects privileged keys and local
+URLs on Vercel. Keep `DASHBOARD_DATA_SOURCE` unset or set to `snapshot` to use
+the bundled teaching data.
+
 ## Getting Started
 
 ### Prerequisites
 
 - Node.js >= 24 < 25
-- npm >= 11 < 12  
+- npm >= 11 < 12
 
 ### Installation
 
@@ -124,7 +181,6 @@ Add these redirect URLs in Google OAuth and Supabase auth settings:
 Keep the local callback URL for whichever dev port is used locally. This app
 does not use a Supabase service-role key; all Supabase requests should use the
 logged-in user's JWT.
-
 
 ## Technology Stack
 

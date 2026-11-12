@@ -5,52 +5,60 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
-import Spinner from "@/components/ui/spinner";
-import { LucideIcon } from "lucide-react";
+} from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
+import type { LucideIcon } from 'lucide-react'
 
 interface IOverviewCard {
-  title: string;
-  description?: string | undefined;
-  content: number;
-  footer?: string | undefined;
-  icon?: LucideIcon | undefined;
-  isLoading?: boolean;
+  title: string
+  description?: string | undefined
+  content: number | null
+  contentTitle?: string
+  footer?: string | undefined
+  icon?: LucideIcon | undefined
+  isLoading?: boolean
 }
 
 export default function OverviewCard({
   title,
   description,
   content,
+  contentTitle = 'All-time total',
   footer,
   icon: Icon,
   isLoading = false,
 }: IOverviewCard) {
-  const formattedContent = Number.isFinite(content) ? content.toLocaleString() : "0";
+  const formattedContent = content === null ? '—' : content.toLocaleString()
 
   return (
-    <Card className="w-[500px]">
-      <CardHeader>
-        <div className="flex justify-between">
-          <CardTitle>{title}</CardTitle>
-          {Icon && <Icon className="h-6 w-6 text-primary" />}
+    <Card
+      className="h-full min-w-0 transition-colors hover:border-primary/40"
+      aria-busy={isLoading}
+    >
+      <CardHeader className="p-4 pb-2">
+        <div className="flex items-center justify-between gap-2">
+          <CardTitle className="text-sm font-medium text-muted-foreground">
+            {title}
+          </CardTitle>
+          {Icon && <Icon aria-hidden="true" className="h-4 w-4 text-primary" />}
         </div>
-        <CardDescription>{description}</CardDescription>
+        {description && <CardDescription>{description}</CardDescription>}
       </CardHeader>
-      <CardContent className="pt-2">
+      <CardContent className="px-4 pb-3 pt-2">
         {isLoading ? (
-          <div className="flex items-center justify-center py-2">
-            <Spinner size="sm">Loading</Spinner>
-          </div>
+          <Skeleton className="h-9 w-24" />
         ) : (
-          <p className="text-4xl sm:text-5xl font-semibold tracking-tight text-foreground">
+          <p
+            className="text-3xl font-semibold tabular-nums tracking-tight text-foreground"
+            title={content === null ? "Couldn't load this total" : contentTitle}
+          >
             {formattedContent}
           </p>
         )}
       </CardContent>
-      <CardFooter>
-        {/* <p>{footer}</p> */}
+      <CardFooter className="px-4 pb-4 text-xs tracking-normal">
+        {isLoading ? <Skeleton className="h-3 w-32" /> : <p>{footer}</p>}
       </CardFooter>
     </Card>
-  );
+  )
 }

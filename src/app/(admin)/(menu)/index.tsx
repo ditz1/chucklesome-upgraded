@@ -19,7 +19,7 @@ import ImagesClient from './images/ImagesClient'
 import ImageDetailsPage from '@/components/image-details/ImageDetailsPage'
 import LlmPromptChainDetailsPage from '@/components/llm-prompt-chains/LlmPromptChainDetailsPage'
 
-import Overview from './overview/page';
+import Overview from '@/components/overview/PublicOverviewDashboard';
 import Users from './users/page';
 import BulkPermissionsPage from './users/bulk-permissions/page';
 import ClientsPage from './clients/page';

@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "dashboard:import": "node scripts/import-dashboard-snapshot.mjs",
     "build": "next build",
     "supabase:types": "supabase login && supabase gen types typescript --project-id qihsgnfjqmkjmoowyfbn --schema public > src/types/supabase.ts",
     "supabase:drift": "node scripts/check-supabase-drift.mjs",

@@ -1,31 +1,32 @@
-import type { NextConfig } from "next";
+import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
+  outputFileTracingIncludes: {
+    '/api/overview': ['./src/data/chucklesome-public-snapshot.json.gz'],
+  },
   async redirects() {
-    // All sign-in happens through the Google button on the landing page.
-    // Local dev keeps the email/password /sign-in page for local Supabase test users.
-    if (process.env.NEXT_PUBLIC_ENVIRONMENT === "local") {
-      return [];
-    }
-    return ["/sign-in", "/forgot-password", "/reset-password"].map((source) => ({
-      source,
-      destination: "/",
-      permanent: true,
-    }));
+    // This deployment is a public, read-only dashboard in every environment.
+    return ['/sign-in', '/forgot-password', '/reset-password'].map(
+      (source) => ({
+        source,
+        destination: '/overview',
+        permanent: false,
+      })
+    )
   },
   images: {
     remotePatterns: [
       {
-        protocol: "https",
-        hostname: "images.crackd.ai",
-        port: "",
-        pathname: "/**",
+        protocol: 'https',
+        hostname: 'images.crackd.ai',
+        port: '',
+        pathname: '/**',
       },
       {
-        protocol: "https",
-        hostname: "images.almostcrackd.ai",
-        port: "",
-        pathname: "/**",
+        protocol: 'https',
+        hostname: 'images.almostcrackd.ai',
+        port: '',
+        pathname: '/**',
       },
     ],
   },
@@ -34,6 +35,6 @@ const nextConfig: NextConfig = {
       bodySizeLimit: '10mb',
     },
   },
-};
+}
 
-export default nextConfig;
+export default nextConfig
