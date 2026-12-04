@@ -3,30 +3,56 @@ import { NextRequest } from 'next/server'
 import { proxy } from './proxy'
 
 describe('public read-only routing', () => {
-  it.each(['/', '/overview', '/api/overview', '/icon', '/apple-icon'])(
-    'serves %s without requiring a session',
-    async (path) => {
-      const response = await proxy(
-        new NextRequest(`https://example.com${path}`)
-      )
-      expect(response.headers.get('x-middleware-next')).toBe('1')
-      expect(response.headers.get('Location')).toBeNull()
-    }
-  )
+  it.each([
+    '/',
+    '/overview',
+    '/api/overview',
+    '/overview/captions',
+    '/overview/caption-requests',
+    '/overview/llm-prompt-chains',
+    '/api/overview/studies',
+    '/api/overview/moderation',
+    '/icon',
+    '/apple-icon',
+  ])('serves %s without requiring a session', async (path) => {
+    const response = await proxy(new NextRequest(`https://example.com${path}`))
+    expect(response.headers.get('x-middleware-next')).toBe('1')
+    expect(response.headers.get('Location')).toBeNull()
+  })
 
   it.each([
     '/users',
-    '/captions',
     '/users/bulk-permissions',
-    '/study-quick',
+    '/demographics',
     '/sign-in',
     '/auth/callback',
+    '/overview/not-a-section',
   ])('redirects the legacy %s page to the public overview', async (path) => {
     const response = await proxy(new NextRequest(`https://example.com${path}`))
     expect(response.headers.get('Location')).toBe(
       'https://example.com/overview'
     )
   })
+
+  it.each([
+    ['/captions', '/overview/captions'],
+    ['/caption-request/12', '/overview/caption-requests'],
+    ['/study-quick', '/overview/studies'],
+    ['/humor-flavor/3/steps/new', '/overview/humor-flavors'],
+    ['/llm-prompt-chains', '/overview/llm-prompt-chains'],
+    ['/llm-providers', '/overview/llm-responses'],
+    ['/reported-images', '/overview/moderation'],
+  ])(
+    'redirects the legacy %s page to its dashboard page',
+    async (path, destination) => {
+      const response = await proxy(
+        new NextRequest(`https://example.com${path}?tab=1`)
+      )
+      expect(response.headers.get('Location')).toBe(
+        `https://example.com${destination}`
+      )
+    }
+  )
 
   it.each(['POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'])(
     'rejects %s requests even with an existing session and server-action header',
@@ -35,6 +61,8 @@ describe('public read-only routing', () => {
         '/',
         '/overview',
         '/api/overview',
+        '/api/overview/captions',
+        '/overview/studies',
         '/api/admin/users/role',
         '/api/study-quick/jobs',
         '/api/images/file-upload/complete',
@@ -62,6 +90,8 @@ describe('public read-only routing', () => {
     '/api/dedupe/bucket-names',
     '/api/external-image-replacement-jobs',
     '/api/study-quick/jobs',
+    '/api/overview/users',
+    '/api/overview/captions/extra',
   ])('does not expose the legacy %s API', async (path) => {
     const response = await proxy(new NextRequest(`https://example.com${path}`))
     expect(response.status).toBe(404)

@@ -62,7 +62,7 @@ export function validateDatePair(startDate: string, endDate: string) {
 
 // Find the start of a calendar date in the chosen zone. Date comparisons remain
 // monotonic across DST, including places where the midnight hour is skipped.
-function startOfDate(date: string, timeZone: string): number {
+export function startOfDate(date: string, timeZone: string): number {
   const target = Date.parse(`${date}T00:00:00Z`)
   const formatter = new Intl.DateTimeFormat('en-CA', {
     timeZone,

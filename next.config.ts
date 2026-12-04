@@ -3,6 +3,9 @@ import type { NextConfig } from 'next'
 const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     '/api/overview': ['./src/data/chucklesome-public-snapshot.json.gz'],
+    '/api/overview/[section]': [
+      './src/data/chucklesome-console-snapshot.json.gz',
+    ],
   },
   async redirects() {
     // This deployment is a public, read-only dashboard in every environment.

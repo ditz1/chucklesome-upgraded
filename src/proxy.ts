@@ -1,4 +1,26 @@
 import { NextRequest, NextResponse } from 'next/server'
+import {
+  CONSOLE_SECTION_SLUGS,
+  dashboardPathForLegacy,
+} from '@/utils/console-sections'
+
+const PUBLIC_PATHS = new Set([
+  '/',
+  '/overview',
+  '/api/overview',
+  ...CONSOLE_SECTION_SLUGS.flatMap((section) => [
+    `/overview/${section}`,
+    `/api/overview/${section}`,
+  ]),
+  '/icon',
+  '/apple-icon',
+  '/favicon.ico',
+  '/file.svg',
+  '/globe.svg',
+  '/next.svg',
+  '/vercel.svg',
+  '/window.svg',
+])
 
 export const config = {
   matcher: ['/:path*'],
@@ -19,22 +41,7 @@ export async function proxy(request: NextRequest) {
     )
   }
 
-  if (
-    pathname.startsWith('/_next/') ||
-    [
-      '/',
-      '/overview',
-      '/api/overview',
-      '/icon',
-      '/apple-icon',
-      '/favicon.ico',
-      '/file.svg',
-      '/globe.svg',
-      '/next.svg',
-      '/vercel.svg',
-      '/window.svg',
-    ].includes(pathname)
-  ) {
+  if (pathname.startsWith('/_next/') || PUBLIC_PATHS.has(pathname)) {
     return NextResponse.next()
   }
 
@@ -45,6 +52,9 @@ export async function proxy(request: NextRequest) {
     )
   }
 
-  // Legacy admin and authentication URLs lead back to the public overview.
-  return NextResponse.redirect(new URL('/overview', request.url))
+  // Legacy admin URLs lead to the matching public dashboard page; sign-in and
+  // any other URL lead to the overview.
+  return NextResponse.redirect(
+    new URL(dashboardPathForLegacy(pathname), request.url)
+  )
 }

@@ -13,6 +13,8 @@ interface IOverviewCard {
   title: string
   description?: string | undefined
   content: number | null
+  /** Preformatted value (e.g. "42%" or "3.8 s"); takes precedence over content. */
+  display?: string
   contentTitle?: string
   footer?: string | undefined
   icon?: LucideIcon | undefined
@@ -23,12 +25,15 @@ export default function OverviewCard({
   title,
   description,
   content,
+  display,
   contentTitle = 'All-time total',
   footer,
   icon: Icon,
   isLoading = false,
 }: IOverviewCard) {
-  const formattedContent = content === null ? '—' : content.toLocaleString()
+  const formattedContent =
+    display ?? (content === null ? '—' : content.toLocaleString())
+  const unavailable = display === undefined ? content === null : display === '—'
 
   return (
     <Card
@@ -50,7 +55,7 @@ export default function OverviewCard({
         ) : (
           <p
             className="text-3xl font-semibold tabular-nums tracking-tight text-foreground"
-            title={content === null ? "Couldn't load this total" : contentTitle}
+            title={unavailable ? "Couldn't load this total" : contentTitle}
           >
             {formattedContent}
           </p>

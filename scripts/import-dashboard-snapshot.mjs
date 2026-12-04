@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { publicMember } from '../src/utils/public-member.mjs'
 import { validateDashboardSnapshot } from '../src/utils/dashboard-snapshot.ts'
+import { validateConsoleSnapshot } from '../src/utils/console-snapshot.ts'
+import { collectConsoleSnapshot } from '../src/services/console-snapshot-collector.ts'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const arguments_ = process.argv.slice(2)
@@ -223,20 +225,35 @@ const snapshot = {
   events,
 }
 validateDashboardSnapshot(snapshot)
-const output = resolve(root, 'src/data/chucklesome-public-snapshot.json.gz')
-const serialized = gzipSync(JSON.stringify(snapshot), { level: 9 })
-await mkdir(dirname(output), { recursive: true })
-const temporary = output + '.tmp'
-try {
-  await writeFile(temporary, serialized)
-  await rename(temporary, output)
-} catch (error) {
-  await unlink(temporary).catch(() => undefined)
-  throw error
+
+console.log('Exporting per-section console dashboard data…')
+const consoleSnapshot = await collectConsoleSnapshot(client, {
+  asOf: end,
+  label: snapshot.source.label,
+  exportedAt: snapshot.source.exportedAt,
+  log: (message) => console.log(message),
+})
+validateConsoleSnapshot(consoleSnapshot)
+
+async function saveAtomically(name, value) {
+  const output = resolve(root, 'src/data', name)
+  const serialized = gzipSync(JSON.stringify(value), { level: 9 })
+  await mkdir(dirname(output), { recursive: true })
+  const temporary = output + '.tmp'
+  try {
+    await writeFile(temporary, serialized)
+    await rename(temporary, output)
+  } catch (error) {
+    await unlink(temporary).catch(() => undefined)
+    throw error
+  }
+  console.log(
+    `Saved ${Math.ceil(Buffer.byteLength(serialized) / 1024).toLocaleString()} KiB of sanitized dashboard data to src/data/${name}.`
+  )
 }
+// Both files are validated before either is written.
+await saveAtomically('chucklesome-public-snapshot.json.gz', snapshot)
+await saveAtomically('chucklesome-console-snapshot.json.gz', consoleSnapshot)
 console.log(
-  `Saved ${Math.ceil(Buffer.byteLength(serialized) / 1024).toLocaleString()} KiB of sanitized dashboard data to src/data/chucklesome-public-snapshot.json.gz.`
-)
-console.log(
-  'The deployed dashboard uses this bundled copy; the local database is only needed when refreshing the export.'
+  'The deployed dashboard uses these bundled copies; the local database is only needed when refreshing the export.'
 )

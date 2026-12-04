@@ -26,6 +26,45 @@ public activity history. The full SQL dump, private tables, contacts, original
 profile IDs, and credentials are not copied. Profile records are not queried.
 Exports are validated against a strict field allowlist before they are saved.
 
+### Console section pages
+
+The sidebar mirrors the old admin console. Besides the overview, each console
+area has its own at-a-glance page with summary cards, a daily chart, breakdowns,
+and top-ten tables (Id is always the first column):
+
+| Page | URL | Replaces admin pages |
+| --- | --- | --- |
+| Captions | `/overview/captions` | Captions, Caption Examples, Insights |
+| Caption requests | `/overview/caption-requests` | Caption Requests, Caption Jobs |
+| Images | `/overview/images` | Images, Upload, Image Categories, Image Replacement Jobs |
+| Communities | `/overview/communities` | Communities, Contexts, Context Tags |
+| Studies | `/overview/studies` | Studies, Image Sets, Caption Mappings, Quick Study, Experiments |
+| Humor pipeline | `/overview/humor-flavors` | Humor Flavors, Themes, Mix, Humor Potential Prompts |
+| LLM prompt chains | `/overview/llm-prompt-chains` | LLM Prompt Chains |
+| LLM models & responses | `/overview/llm-responses` | LLM Models, Providers, Responses |
+| Moderation & feedback | `/overview/moderation` | Reported Captions/Images, Bug Reports |
+
+Old admin URLs (including detail pages such as `/caption-request/42`) redirect to
+the matching page; Users, Clients, Terms, Whitelist, Demographics, and QR
+Generator redirect to the overview. The date range and timezone chosen on one
+page carry over to the others.
+
+Each page reads `GET /api/overview/{section}` with the same date and timezone
+parameters as `/api/overview`; unknown sections return 404. Its data comes from
+a second bundled file, `src/data/chucklesome-console-snapshot.json.gz`, built from
+the anonymous role's view of the database. It holds timestamps and counts only:
+anonymized member labels, ids and URLs of public images, humor flavor slugs,
+model, provider, community and tag names, and the slugs of non-private studies.
+No caption, prompt, response, description, context, report, or bug report text
+is fetched or stored, and private study names are withheld. Tables the anonymous
+role cannot read (caption generation jobs, demographics, study participations,
+profiles) are not shown. As with the overview snapshot, every field is checked
+against an allowlist before the file is saved and again when it is loaded.
+
+In live mode the section pages collect the same data from Supabase with the
+publishable key and reuse it for five minutes; the first request after that
+reads several hundred thousand rows and can take a few seconds.
+
 To refresh the bundled data, start the identified local Supabase project and run:
 
 ```sh
@@ -35,15 +74,16 @@ npm run build
 
 The import reads the source project's configuration, the teaching bundle's
 `PRIVACY_REPORT.json`, and the local public connection in `.env.local`. It uses
-only anonymous read permissions and checks that every exported activity count
-matches the database count. It writes
-`src/data/chucklesome-public-snapshot.json.gz` atomically. The compressed data
+only anonymous read permissions and checks that every exported count matches
+the database count. It writes `src/data/chucklesome-public-snapshot.json.gz` and
+`src/data/chucklesome-console-snapshot.json.gz` atomically, after both pass
+validation. The compressed data
 is bundled with the overview API through Next.js output file tracing. Redeploy the app to
 publish a refreshed snapshot; this import is never run by Vercel or during builds.
 
 The deployment rejects write methods, including legacy Server Action requests,
-and disables the old admin APIs. Old admin and sign-in URLs redirect to the
-public overview.
+and disables the old admin APIs. Old admin URLs redirect to the matching
+dashboard page (see above); sign-in URLs redirect to the public overview.
 
 API date filters are `days=7` (or `30`), `range=all`, or a paired
 `startDate=YYYY-MM-DD&endDate=YYYY-MM-DD`, plus `timeZone` (default `UTC`).
