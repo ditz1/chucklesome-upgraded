@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -44,6 +44,31 @@ const GROUP_ICONS: Record<string, LucideIcon> = {
 }
 
 const HEADER_HEIGHT = 'top-14'
+const DESKTOP_QUERY = '(min-width: 1024px)'
+// Same key as the original admin console, so the choice carries over.
+const COLLAPSED_KEY = 'sidebar.collapsed'
+const COLLAPSED_EVENT = 'dashboard:sidebar-collapsed'
+
+function subscribeToDesktop(onChange: () => void) {
+  const media = window.matchMedia(DESKTOP_QUERY)
+  media.addEventListener('change', onChange)
+  return () => media.removeEventListener('change', onChange)
+}
+
+// Also follows changes made in other tabs (the storage event).
+function subscribeToCollapsed(onChange: () => void) {
+  window.addEventListener(COLLAPSED_EVENT, onChange)
+  window.addEventListener('storage', onChange)
+  return () => {
+    window.removeEventListener(COLLAPSED_EVENT, onChange)
+    window.removeEventListener('storage', onChange)
+  }
+}
+
+function setSidebarCollapsed(collapsed: boolean) {
+  localStorage.setItem(COLLAPSED_KEY, String(collapsed))
+  window.dispatchEvent(new Event(COLLAPSED_EVENT))
+}
 
 // Styled after the original admin console sidebar: a thin accent bar marks the
 // active page, and groups with several pages expand to an indented list.
@@ -52,12 +77,14 @@ function LeafLink({
   label,
   icon: Icon,
   active,
+  collapsed,
   onNavigate,
 }: {
   href: string
   label: string
   icon: LucideIcon
   active: boolean
+  collapsed: boolean
   onNavigate: () => void
 }) {
   return (
@@ -65,8 +92,11 @@ function LeafLink({
       href={href}
       onClick={onNavigate}
       aria-current={active ? 'page' : undefined}
+      aria-label={collapsed ? label : undefined}
+      title={collapsed ? label : undefined}
       className={cn(
         'relative flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',
+        collapsed && 'justify-center',
         'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         active
@@ -82,16 +112,20 @@ function LeafLink({
         )}
       />
       <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
-      <span className="truncate">{label}</span>
+      {!collapsed && <span className="truncate">{label}</span>}
     </Link>
   )
 }
 
 function DashboardNav({
   pathname,
+  collapsed,
+  onExpand,
   onNavigate,
 }: {
   pathname: string
+  collapsed: boolean
+  onExpand: () => void
   onNavigate: () => void
 }) {
   const [closed, setClosed] = useState<string[]>([])
@@ -102,6 +136,7 @@ function DashboardNav({
         label="Overview"
         icon={Home}
         active={pathname === '/overview'}
+        collapsed={collapsed}
         onNavigate={onNavigate}
       />
       {CONSOLE_NAV_GROUPS.map((group) => {
@@ -115,6 +150,7 @@ function DashboardNav({
               label={group.label}
               icon={SECTION_ICONS[section.icon]}
               active={pathname === href}
+              collapsed={collapsed}
               onNavigate={onNavigate}
             />
           )
@@ -123,39 +159,68 @@ function DashboardNav({
         const activeGroup = group.sections.some(
           (slug) => pathname === `/overview/${slug}`
         )
-        const open = activeGroup || !closed.includes(group.label)
+        const open =
+          !collapsed && (activeGroup || !closed.includes(group.label))
         const listId = `nav-group-${group.label.toLowerCase().replace(/\W+/g, '-')}`
         return (
           <div key={group.label}>
             <button
               type="button"
               aria-expanded={open}
-              aria-controls={listId}
-              onClick={() =>
+              aria-controls={open ? listId : undefined}
+              aria-label={collapsed ? group.label : undefined}
+              title={collapsed ? group.label : undefined}
+              onClick={() => {
+                // Like the original console: a group icon in the collapsed
+                // sidebar expands the sidebar with that group open.
+                if (collapsed) {
+                  onExpand()
+                  setClosed((current) =>
+                    current.filter((label) => label !== group.label)
+                  )
+                  return
+                }
                 setClosed((current) =>
                   current.includes(group.label)
                     ? current.filter((label) => label !== group.label)
                     : [...current, group.label]
                 )
-              }
+              }}
               className={cn(
                 'relative flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',
                 'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                collapsed && 'justify-center',
+                collapsed && activeGroup && 'bg-primary/10',
                 activeGroup
                   ? 'text-sidebar-accent-foreground'
                   : 'text-sidebar-foreground/75'
               )}
             >
+              {collapsed && (
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2',
+                    activeGroup ? 'bg-primary' : 'bg-transparent'
+                  )}
+                />
+              )}
               <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
-              <span className="flex-1 truncate text-left">{group.label}</span>
-              <ChevronDown
-                aria-hidden="true"
-                className={cn(
-                  'h-4 w-4 transition-transform',
-                  open ? 'rotate-180' : ''
-                )}
-              />
+              {!collapsed && (
+                <>
+                  <span className="flex-1 truncate text-left">
+                    {group.label}
+                  </span>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={cn(
+                      'h-4 w-4 transition-transform',
+                      open ? 'rotate-180' : ''
+                    )}
+                  />
+                </>
+              )}
             </button>
             {open && (
               <div
@@ -200,7 +265,36 @@ export default function PublicDashboardShell({
 }) {
   const pathname = usePathname() ?? '/overview'
   const { timeZone, timeZoneOptions, setTimeZone } = useTimeZone()
-  const [menuOpen, setMenuOpen] = useState(false)
+  const isDesktop = useSyncExternalStore(
+    subscribeToDesktop,
+    () => window.matchMedia(DESKTOP_QUERY).matches,
+    () => false
+  )
+  const collapsed = useSyncExternalStore(
+    subscribeToCollapsed,
+    () => localStorage.getItem(COLLAPSED_KEY) === 'true',
+    () => false
+  )
+  // The slide-out menu only exists on small screens.
+  const [mobileMenuOpen, setMenuOpen] = useState(false)
+  const menuOpen = mobileMenuOpen && !isDesktop
+  // Width transitions start only after the saved state is applied, so the
+  // sidebar does not animate closed on every page load.
+  const [animate, setAnimate] = useState(false)
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setAnimate(true))
+    return () => cancelAnimationFrame(frame)
+  }, [])
+
+  const toggleNavigation = () => {
+    if (isDesktop) {
+      setSidebarCollapsed(!collapsed)
+      setMenuOpen(false)
+    } else setMenuOpen((open) => !open)
+  }
+  // The mobile menu always shows labels; collapsing applies on desktop only.
+  const navCollapsed = collapsed && isDesktop
 
   useEffect(() => {
     if (!menuOpen) return
@@ -221,13 +315,28 @@ export default function PublicDashboardShell({
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <button
               type="button"
-              className="rounded-md p-2 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
-              aria-label={menuOpen ? 'Close navigation' : 'Open navigation'}
-              aria-expanded={menuOpen}
+              className="rounded-md p-2 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label={
+                isDesktop
+                  ? collapsed
+                    ? 'Expand sidebar'
+                    : 'Collapse sidebar'
+                  : menuOpen
+                    ? 'Close navigation'
+                    : 'Open navigation'
+              }
+              aria-expanded={isDesktop ? !collapsed : menuOpen}
               aria-controls="dashboard-navigation"
-              onClick={() => setMenuOpen((open) => !open)}
+              title={
+                isDesktop
+                  ? collapsed
+                    ? 'Expand sidebar'
+                    : 'Collapse sidebar'
+                  : undefined
+              }
+              onClick={toggleNavigation}
             >
-              {menuOpen ? (
+              {menuOpen && !isDesktop ? (
                 <X aria-hidden="true" className="h-5 w-5" />
               ) : (
                 <Menu aria-hidden="true" className="h-5 w-5" />
@@ -274,13 +383,17 @@ export default function PublicDashboardShell({
         <aside
           id="dashboard-navigation"
           className={cn(
-            'fixed bottom-0 left-0 z-30 w-64 overflow-y-auto border-r border-sidebar-border bg-sidebar px-2 py-4 text-sidebar-foreground',
+            'fixed bottom-0 left-0 z-30 w-64 overflow-y-auto overflow-x-hidden border-r border-sidebar-border bg-sidebar px-2 py-4 text-sidebar-foreground',
             HEADER_HEIGHT,
+            collapsed && 'lg:w-16',
+            animate && 'transition-[width] duration-200',
             menuOpen ? 'block' : 'hidden lg:block'
           )}
         >
           <DashboardNav
             pathname={pathname}
+            collapsed={navCollapsed}
+            onExpand={() => setSidebarCollapsed(false)}
             onNavigate={() => setMenuOpen(false)}
           />
         </aside>
@@ -297,7 +410,13 @@ export default function PublicDashboardShell({
           />
         )}
 
-        <main className="min-w-0 px-4 pb-6 pt-20 sm:px-6 lg:ml-64 lg:px-8 lg:pb-8 lg:pt-[5.5rem]">
+        <main
+          className={cn(
+            'min-w-0 px-4 pb-6 pt-20 sm:px-6 lg:px-8 lg:pb-8 lg:pt-[5.5rem]',
+            collapsed ? 'lg:ml-16' : 'lg:ml-64',
+            animate && 'transition-[margin-left] duration-200'
+          )}
+        >
           <div className="mx-auto max-w-screen-2xl">
             {children}
             <footer className="mt-8 border-t pt-4 text-center text-xs text-muted-foreground">
