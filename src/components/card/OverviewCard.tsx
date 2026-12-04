@@ -36,16 +36,18 @@ export default function OverviewCard({
   const unavailable = display === undefined ? content === null : display === '—'
 
   return (
-    <Card
-      className="h-full min-w-0 transition-colors hover:border-primary/40"
-      aria-busy={isLoading}
-    >
+    <Card className="h-full min-w-0" aria-busy={isLoading}>
       <CardHeader className="p-4 pb-2">
         <div className="flex items-center justify-between gap-2">
           <CardTitle className="text-sm font-medium text-muted-foreground">
             {title}
           </CardTitle>
-          {Icon && <Icon aria-hidden="true" className="h-4 w-4 text-primary" />}
+          {Icon && (
+            <Icon
+              aria-hidden="true"
+              className="h-4 w-4 text-muted-foreground"
+            />
+          )}
         </div>
         {description && <CardDescription>{description}</CardDescription>}
       </CardHeader>

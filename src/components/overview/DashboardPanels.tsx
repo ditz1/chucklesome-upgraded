@@ -229,7 +229,7 @@ export function DashboardStatus({
       {error && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card/80 p-4 text-sm text-muted-foreground"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4 text-sm text-muted-foreground"
         >
           <span>{error}</span>
           {!('days' in selection && selection.days === 30) && (
@@ -272,10 +272,10 @@ export function BreakdownList({ breakdown }: { breakdown: SectionBreakdown }) {
           </div>
           <div
             aria-hidden="true"
-            className="h-2 overflow-hidden rounded-full bg-muted"
+            className="h-1.5 overflow-hidden rounded-sm bg-muted"
           >
             <div
-              className="h-full rounded-full bg-primary/75 transition-all duration-500"
+              className="h-full rounded-sm bg-primary transition-all duration-500"
               style={{
                 width: `${largest && total ? (item.value / largest) * 100 : 0}%`,
               }}

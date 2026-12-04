@@ -41,11 +41,14 @@ export default function DashboardDateFilters({
   return (
     <section
       aria-label="Dashboard date filters"
-      className="rounded-xl border bg-card/80 p-4 sm:p-5"
+      className="rounded-lg border bg-card p-4 sm:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-sm font-semibold">
-          <CalendarDays aria-hidden="true" className="h-4 w-4 text-primary" />
+          <CalendarDays
+            aria-hidden="true"
+            className="h-4 w-4 text-muted-foreground"
+          />
           Date range
         </div>
         <div

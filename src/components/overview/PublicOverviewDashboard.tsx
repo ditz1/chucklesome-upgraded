@@ -123,7 +123,7 @@ export default function PublicOverviewDashboard() {
         timeZone={timeZone}
       />
       {snapshotDate && (
-        <p className="rounded-lg border border-primary/20 bg-primary/5 px-4 py-3 text-sm text-muted-foreground">
+        <p className="rounded-lg border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
           Showing the anonymized Supabase snapshot dated {snapshotDate}. Presets
           end on the latest date in this dataset.
         </p>
@@ -174,7 +174,10 @@ export default function PublicOverviewDashboard() {
         <Card className="min-w-0">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Trophy aria-hidden="true" className="h-4 w-4 text-primary" />
+              <Trophy
+                aria-hidden="true"
+                className="h-4 w-4 text-muted-foreground"
+              />
               Popular captions
             </CardTitle>
             <CardDescription>
@@ -238,7 +241,7 @@ export default function PublicOverviewDashboard() {
                               <p className="text-xs text-muted-foreground">
                                 {caption.author}
                                 {caption.is_featured && (
-                                  <span className="ml-2 rounded bg-accent/15 px-1.5 py-0.5 text-[10px] font-medium text-foreground">
+                                  <span className="ml-2 rounded-sm border px-1.5 py-0.5 text-[10px] font-medium text-foreground">
                                     Featured
                                   </span>
                                 )}
@@ -269,7 +272,10 @@ export default function PublicOverviewDashboard() {
         <Card className="min-w-0">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Activity aria-hidden="true" className="h-4 w-4 text-primary" />
+              <Activity
+                aria-hidden="true"
+                className="h-4 w-4 text-muted-foreground"
+              />
               High activity members
             </CardTitle>
             <CardDescription>
@@ -428,10 +434,10 @@ export default function PublicOverviewDashboard() {
                         </div>
                         <div
                           aria-hidden="true"
-                          className="h-2 overflow-hidden rounded-full bg-muted"
+                          className="h-1.5 overflow-hidden rounded-sm bg-muted"
                         >
                           <div
-                            className="h-full rounded-full bg-primary/75 transition-all duration-500"
+                            className="h-full rounded-sm bg-primary transition-all duration-500"
                             style={{
                               width: `${totalActions && count != null ? (count / totalActions) * 100 : 0}%`,
                             }}
