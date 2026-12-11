@@ -221,6 +221,28 @@ describe('console section dashboards', () => {
     ])
   })
 
+  it('includes unattributed responses in the provider share total and daily series', () => {
+    const snapshot = consoleFixture()
+    snapshot.records.responses.model[0] = -1
+    const result = buildConsoleSection(snapshot, 'llm-responses', week, 'UTC')
+    const breakdown = result.breakdowns.find(
+      ({ chart }) => chart === 'provider-share'
+    )!
+    expect(breakdown.items).toEqual([
+      { label: 'Google', value: 1, detail: '50%', seriesIndex: 1 },
+      { label: 'Unknown', value: 1, detail: '50%', seriesIndex: 2 },
+      { label: 'OpenAI', value: 0, detail: '0%', seriesIndex: 0 },
+    ])
+    expect(values(result).responses).toBe(
+      breakdown.items.reduce((sum, item) => sum + item.value, 0)
+    )
+    expect(values(result).providers).toBe(1)
+    expect(
+      result.series?.points.find((point) => point.date === '2026-10-15')
+        ?.provider2
+    ).toBe(1)
+  })
+
   it('summarizes communities and moderation without publishing text', () => {
     const snapshot = consoleFixture()
     const communities = buildConsoleSection(

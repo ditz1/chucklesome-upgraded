@@ -26,7 +26,7 @@ import OverviewCard from '@/components/card/OverviewCard'
 import DashboardSeriesChart from '@/components/chart/DashboardSeriesChart'
 import DashboardDateFilters from './DashboardDateFilters'
 import {
-  BreakdownList,
+  BreakdownChart,
   DashboardPageHeader,
   DashboardStatus,
   formatValue,
@@ -103,7 +103,7 @@ function PanelCard({
       <CardContent>
         <PanelBody loading={loading} empty={empty} emptyText={item.empty}>
           {panel.kind === 'breakdown' ? (
-            <BreakdownList breakdown={panel.breakdown} />
+            <BreakdownChart breakdown={panel.breakdown} />
           ) : (
             <SectionDataTable table={panel.table} timeZone={timeZone} />
           )}

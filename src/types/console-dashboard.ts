@@ -48,9 +48,15 @@ export type SectionSeries = {
 }
 
 export type SectionBreakdown = {
+  chart?: 'provider-share'
   title: string
   description: string
-  items: { label: string; value: number; detail?: string }[]
+  items: {
+    label: string
+    value: number
+    detail?: string
+    seriesIndex?: number
+  }[]
   empty: string
 }
 

@@ -44,20 +44,21 @@
 
   .dark {
     color-scheme: dark;
-    --background: 221 48% 10%;
+    --background: 222 47% 7%;
     --foreground: 212 42% 94%;
-    --card: 219 43% 15%;
+    --card: 220 40% 12%;
+    --popover: 220 37% 14%;
     --primary: 213 92% 74%;
     --primary-foreground: 220 62% 14%;
-    --secondary: 218 37% 23%;
+    --secondary: 218 37% 19%;
     --secondary-foreground: 212 50% 93%;
-    --muted: 219 33% 21%;
+    --muted: 219 33% 17%;
     --muted-foreground: 214 23% 73%;
-    --accent: 216 46% 28%;
+    --accent: 216 44% 23%;
     --accent-foreground: 210 59% 95%;
     --destructive: 354 80% 69%;
     --destructive-foreground: 350 55% 12%;
-    --border: 218 32% 27%;
+    --border: 218 30% 23%;
     --input: 215 30% 40%;
     --ring: 211 89% 72%;
     --chart-1: 213 90% 72%;
@@ -65,8 +66,9 @@
     --chart-3: 258 75% 78%;
     --chart-4: 39 84% 65%;
     --chart-5: 192 72% 64%;
-    --sidebar-background: 223 52% 12%;
-    --sidebar-border: 218 36% 25%;
+    --sidebar-background: 223 48% 9%;
+    --sidebar-accent: 217 40% 19%;
+    --sidebar-border: 218 32% 22%;
   }
 
   * {

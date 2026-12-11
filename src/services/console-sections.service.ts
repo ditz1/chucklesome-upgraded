@@ -1473,11 +1473,9 @@ function llmResponsesSection(context: Context): SectionContent {
   const set = snapshot.records.responses
   const { from, to } = within(context, 'responses')
   const { models, stepTypes } = snapshot.lookups
-  const providers = [...new Set(models.map((model) => model.provider))]
-  const providerOf = models.map((model) => providers.indexOf(model.provider))
   const perModel = new Map<number, number[]>()
   const modelCounts = new Map<number, number>()
-  const providerCounts = providers.map(() => 0)
+  const providerCounts = new Map(models.map(({ provider }) => [provider, 0]))
   const typeCounts = stepTypes.map(() => 0)
   let untyped = 0
   let slow = 0
@@ -1486,9 +1484,10 @@ function llmResponsesSection(context: Context): SectionContent {
   for (let index = from; index < to; index++) {
     const model = set.model[index]
     const seconds = set.seconds[index]
+    const provider = models[model]?.provider ?? 'Unknown'
+    increment(providerCounts, provider)
     if (model !== -1) {
       increment(modelCounts, model)
-      providerCounts[providerOf[model]]++
       if (seconds !== -1) {
         const values = perModel.get(model) ?? []
         values.push(seconds)
@@ -1505,8 +1504,11 @@ function llmResponsesSection(context: Context): SectionContent {
   }
   const total = to - from
   const mean = durations.length ? processing / durations.length : null
-  const usedProviders = providers.filter(
-    (_, index) => providerCounts[index] > 0
+  const providers = [...providerCounts.keys()]
+  const providerOf = models.map(({ provider }) => providers.indexOf(provider))
+  const unknownProvider = providers.indexOf('Unknown')
+  const usedProviders = new Set(
+    [...modelCounts.keys()].map((model) => models[model].provider)
   )
   return {
     metrics: [
@@ -1527,8 +1529,10 @@ function llmResponsesSection(context: Context): SectionContent {
       metric(
         'providers',
         'Providers used',
-        usedProviders.length,
-        usedProviders.join(', ') || 'None in this range',
+        usedProviders.size,
+        providers
+          .filter((provider) => usedProviders.has(provider))
+          .join(', ') || 'None in this range',
         'link'
       ),
       metric(
@@ -1567,24 +1571,21 @@ function llmResponsesSection(context: Context): SectionContent {
         context,
         'responses',
         providers.map((_, index) => `provider${index}`),
-        (index) =>
-          set.model[index] === -1
-            ? null
-            : `provider${providerOf[set.model[index]]}`
+        (index) => `provider${providerOf[set.model[index]] ?? unknownProvider}`
       ),
     },
     breakdowns: [
       {
+        chart: 'provider-share',
         title: 'Provider share',
         description: 'Share of model responses in the range.',
         items: total
-          ? providers
-              .map((label, index) => ({
-                label,
-                value: providerCounts[index],
-                detail: pct(providerCounts[index], total),
-              }))
-              .sort((a, b) => b.value - a.value)
+          ? Array.from(providerCounts, ([label, value], seriesIndex) => ({
+              label,
+              value,
+              detail: pct(value, total),
+              seriesIndex,
+            })).sort((a, b) => b.value - a.value)
           : [],
         empty: 'No model responses in this range.',
       },

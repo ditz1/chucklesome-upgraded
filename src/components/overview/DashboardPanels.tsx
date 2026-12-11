@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import ProviderShareChart from '@/components/chart/ProviderShareChart'
 
 import { useState } from 'react'
 import type { ReactNode } from 'react'
@@ -254,7 +255,10 @@ export function DashboardStatus({
   )
 }
 
-export function BreakdownList({ breakdown }: { breakdown: SectionBreakdown }) {
+export function BreakdownChart({ breakdown }: { breakdown: SectionBreakdown }) {
+  if (breakdown.chart === 'provider-share')
+    return <ProviderShareChart items={breakdown.items} />
+
   const total = breakdown.items.reduce((sum, item) => sum + item.value, 0)
   const largest = Math.max(0, ...breakdown.items.map((item) => item.value))
   return (
