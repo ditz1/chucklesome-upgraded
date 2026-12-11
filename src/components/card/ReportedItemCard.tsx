@@ -14,7 +14,7 @@ interface ReportedItemCardProps {
 export function ReportedItemCard({ item, type, onDelete, onKeep }: ReportedItemCardProps) {
   const { timeZone } = useTimeZone();
   const isImage = type === 'image';
-  const userName = `${item.profiles?.first_name} ${item.profiles?.last_name}`;
+  const userName = [item.profiles?.first_name, item.profiles?.last_name].filter(Boolean).join(" ") || "Unnamed member";
   const dateFormatted = item.created_datetime_utc
     ? new Intl.DateTimeFormat("en-US", {
         year: "numeric",
@@ -37,13 +37,11 @@ export function ReportedItemCard({ item, type, onDelete, onKeep }: ReportedItemC
   return (
     <div
       key={item.id}
-      className="p-8 cursor-pointer rounded-xl shadow hover:shadow-lg 
-                transition bg-muted/60 text-foreground flex flex-col justify-between 
-                hover:bg-muted"
+      className="flex min-w-0 flex-col justify-between gap-2 rounded-xl border bg-card p-4 text-card-foreground sm:p-6"
     >
       {/* User firstname + lastname */}
       <h2 className="text-lg font-bold mb-2">
-        {userName}
+        Report #{item.id} · {userName}
       </h2>
 
       {/* Reported Content */}
@@ -86,7 +84,7 @@ export function ReportedItemCard({ item, type, onDelete, onKeep }: ReportedItemC
       </p>
       <div>
         {/* Buttons */}
-        <div className="flex justify-center items-center space-x-4 mt-4">
+        <div className="mt-4 flex flex-wrap items-center gap-2">
           <button
             onClick={() => {
               const confirmDelete = window.confirm(

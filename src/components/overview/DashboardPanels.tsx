@@ -1,5 +1,7 @@
 'use client'
 
+import Link from 'next/link'
+
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import Image from 'next/image'
@@ -149,10 +151,12 @@ export function DashboardPageHeader({
   subtitle,
   loading,
   onRefresh,
+  actions,
 }: {
   title: string
   subtitle: string
   loading: boolean
+  actions?: React.ReactNode
   onRefresh: () => void
 }) {
   return (
@@ -161,18 +165,21 @@ export function DashboardPageHeader({
         <h1 className="page-title">{title}</h1>
         <p className="page-subtitle">{subtitle}</p>
       </div>
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={loading}
-        onClick={onRefresh}
-      >
-        <RefreshCw
-          aria-hidden="true"
-          className={loading ? 'animate-spin' : ''}
-        />
-        Refresh
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        {actions}
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={loading}
+          onClick={onRefresh}
+        >
+          <RefreshCw
+            aria-hidden="true"
+            className={loading ? 'animate-spin' : ''}
+          />
+          Refresh
+        </Button>
+      </div>
     </div>
   )
 }
@@ -327,6 +334,15 @@ export function SectionDataTable({
                         url={typeof value === 'string' ? value : null}
                         alt={`Image ${row.id ?? ''}`}
                       />
+                      {typeof row.id === 'string' && (
+                        <Link
+                          href={'/report?type=image&id=' + row.id}
+                          className="mt-1 inline-block text-xs text-primary underline"
+                          aria-label={'Report image ' + row.id}
+                        >
+                          Report image
+                        </Link>
+                      )}
                     </td>
                   )
                 if (column.format === 'id')

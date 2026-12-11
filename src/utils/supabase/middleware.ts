@@ -1,94 +1,59 @@
-import { createServerClient } from "@supabase/ssr";
-import { getSupabaseAuthCookieOptions } from "@/utils/supabase/authCookies";
-import { type NextRequest, NextResponse } from "next/server";
-import type { Database } from "@/types/supabase";
-import type { ProfileAdminFlag } from "@/types/profile";
-import {
-	MISSING_SUPABASE_CONFIG_MESSAGE,
-	getSupabaseConfig,
-} from "@/utils/supabase/config";
+import { createServerClient } from '@supabase/ssr'
+import { type NextRequest, NextResponse } from 'next/server'
+import { getSupabaseAuthCookieOptions } from './authCookies'
+import { getSupabaseConfig } from './config'
+import type { ProfileAdminFlag } from '@/types/profile'
+import type { Database } from '@/types/supabase'
 
-export const updateSession = async (request: NextRequest) => {
-	try {
-		let response = NextResponse.next({
-			request: {
-				headers: request.headers,
-			},
-		});
+export async function updateSession(request: NextRequest) {
+  let response = NextResponse.next()
+  const deny = (status: number, message: string) => {
+    const url = new URL('/sign-in', request.url)
+    url.searchParams.set(
+      'next',
+      request.nextUrl.pathname + request.nextUrl.search
+    )
+    if (status !== 401) url.searchParams.set('error', message)
+    const denied =
+      request.nextUrl.pathname.startsWith('/api/') || request.method !== 'GET'
+        ? NextResponse.json({ error: message }, { status })
+        : NextResponse.redirect(url)
+    for (const cookie of response.cookies.getAll()) denied.cookies.set(cookie)
+    denied.headers.set('Cache-Control', 'private, no-store')
+    return denied
+  }
 
-		const { supabaseUrl, supabaseKey } = getSupabaseConfig();
-
-		if (!supabaseUrl || !supabaseKey) {
-			throw new Error(MISSING_SUPABASE_CONFIG_MESSAGE);
-		}
-
-		const supabase = createServerClient<Database>(
-			supabaseUrl,
-			supabaseKey,
-			{
-				cookieOptions: getSupabaseAuthCookieOptions(supabaseUrl),
-				cookies: {
-					getAll() {
-						return request.cookies.getAll();
-					},
-					setAll(cookiesToSet) {
-						for (const { name, value } of cookiesToSet) {
-							request.cookies.set(name, value);
-						}
-						response = NextResponse.next({
-							request,
-						});
-						for (const { name, value, options } of cookiesToSet) {
-							response.cookies.set(name, value, options);
-						}
-					},
-				},
-			},
-		);
-
-		// Get the user data from the session
-		const { data: { user } } = await supabase.auth.getUser();
-		
-		const pathname = request.nextUrl.pathname;
-		const publicRoutes = ["/", "/sign-in", "/forgot-password", "/reset-password"];
-		const isAuthRoute = pathname.startsWith("/auth");
-		const isPublicRoute = publicRoutes.includes(pathname);
-
-		// Redirect authenticated users away from public auth screens
-		if (isPublicRoute && user) {
-			return NextResponse.redirect(new URL("/overview", request.url));
-		}
-
-		// Protect all non-auth routes
-		if (!isPublicRoute && !isAuthRoute) {
-			if (!user) {
-				return NextResponse.redirect(new URL("/", request.url));
-			}
-
-			const { data: profile } = await supabase
-				.from("profiles")
-				.select("is_superadmin")
-				.eq("id", user.id)
-				.single<ProfileAdminFlag>();
-
-			if (!profile?.is_superadmin) {
-				await supabase.auth.signOut({ scope: "local" });
-				return NextResponse.redirect(
-					new URL(
-						"/?error=Access%20denied.%20Superadmin%20privileges%20required.",
-						request.url,
-					),
-				);
-			}
-		}
-
-		return response;
-	} catch (error) {
-		console.error("Middleware error:", error);
-		return NextResponse.next({
-			request: {
-				headers: request.headers,
-			},
-		});
-	}
-};
+  const { supabaseUrl, supabaseKey } = getSupabaseConfig()
+  if (!supabaseUrl || !supabaseKey)
+    return deny(503, 'Account access is unavailable on this installation.')
+  const client = createServerClient<Database>(supabaseUrl, supabaseKey, {
+    cookieOptions: getSupabaseAuthCookieOptions(supabaseUrl),
+    cookies: {
+      getAll: () => request.cookies.getAll(),
+      setAll(values) {
+        for (const { name, value } of values) request.cookies.set(name, value)
+        response = NextResponse.next({ request })
+        for (const { name, value, options } of values)
+          response.cookies.set(name, value, options)
+      },
+    },
+  })
+  try {
+    const {
+      data: { user },
+    } = await client.auth.getUser()
+    if (!user) return deny(401, 'Sign in to continue.')
+    const { data, error } = await client
+      .from('profiles')
+      .select('is_superadmin')
+      .eq('id', user.id)
+      .maybeSingle<ProfileAdminFlag>()
+    if (error) return deny(503, 'Could not verify workspace access. Try again.')
+    if (!data?.is_superadmin)
+      return deny(403, 'The admin workspace requires a superadmin account.')
+    response.headers.set('Cache-Control', 'private, no-store')
+    return response
+  } catch {
+    return deny(503, 'Could not reach the account service. Try again.')
+  }
+}

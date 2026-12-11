@@ -8,14 +8,11 @@ const nextConfig: NextConfig = {
     ],
   },
   async redirects() {
-    // This deployment is a public, read-only dashboard in every environment.
-    return ['/sign-in', '/forgot-password', '/reset-password'].map(
-      (source) => ({
-        source,
-        destination: '/overview',
-        permanent: false,
-      })
-    )
+    return ['terms-of-service', 'privacy-policy'].map((slug) => ({
+      source: '/' + slug,
+      destination: 'https://www.crackd.ai/' + slug,
+      permanent: false,
+    }))
   },
   images: {
     remotePatterns: [

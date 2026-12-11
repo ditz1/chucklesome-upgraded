@@ -28,7 +28,6 @@ import { cn } from '@/lib/utils'
 import TimezoneSelect from '@/components/TimezoneSelect'
 import { Button } from '@/components/ui/button'
 import { signOutAction } from '@/app/actions'
-import { checkAuth } from '@/utils/auth'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -48,8 +47,8 @@ type Item = {
   children?: Item[]
 }
 
-const NAV: Item[] = [
-  { label: 'Overview', href: '/overview', icon: <Home className="h-4 w-4" /> },
+export const NAV: Item[] = [
+  { label: 'Overview', href: '/admin', icon: <Home className="h-4 w-4" /> },
   {
     label: 'Users',
     icon: <Users className="h-4 w-4" />,
@@ -68,8 +67,12 @@ const NAV: Item[] = [
     icon: <PanelsTopLeft className="h-4 w-4" />,
     children: [
       { label: 'Images', href: '/images' },
+      { label: 'User Images', href: '/user-images' },
       { label: 'Upload Images', href: '/common-use/upload' },
-      { label: 'External Image Replacement Jobs', href: '/external-image-replacement-jobs' },
+      {
+        label: 'External Image Replacement Jobs',
+        href: '/external-image-replacement-jobs',
+      },
       { label: 'Image Categories', href: '/image-categories' },
     ],
   },
@@ -112,7 +115,11 @@ const NAV: Item[] = [
       { label: 'Humor Flavors', href: '/humor-flavors' },
       { label: 'Humor Themes', href: '/humor-themes' },
       { label: 'Humor Mix', href: '/humor-mix' },
-      { label: 'Humor Potential Prompts', href: '/image-humor-potential-prompts' },
+      { label: 'Humor Management', href: '/humor-management' },
+      {
+        label: 'Humor Potential Prompts',
+        href: '/image-humor-potential-prompts',
+      },
     ],
   },
   {
@@ -182,7 +189,8 @@ const NAV: Item[] = [
 
 function isActive(pathname: string, href?: string, exact = false) {
   if (!href) return false
-  if (href === '/caption-jobs' && pathname.startsWith('/caption-job/')) return true
+  if (href === '/caption-jobs' && pathname.startsWith('/caption-job/'))
+    return true
   if (href === '/humor-flavors' && pathname.startsWith('/humor-flavor/'))
     return true
   if (
@@ -217,49 +225,29 @@ function isActive(pathname: string, href?: string, exact = false) {
   )
     return true
   if (exact) return pathname === href
-  return pathname === href || pathname.startsWith(href)
+  return pathname === href || pathname.startsWith(href + '/')
 }
 
-export default function Sidebar() {
+export default function Sidebar({
+  collapsed,
+  onExpand,
+  onNavigate,
+}: {
+  collapsed: boolean
+  onExpand: () => void
+  onNavigate?: () => void
+}) {
   const pathname = usePathname()
   const { theme, setTheme } = useTheme()
-  const [collapsed, setCollapsed] = useState(false)
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({})
-  const [showLogout, setShowLogout] = useState(false)
-  const publicRoutes = ['/', '/sign-in', '/forgot-password', '/reset-password']
-  const isAdminRoute =
-    Boolean(pathname) &&
-    !publicRoutes.includes(pathname) &&
-    !pathname.startsWith('/auth')
 
   useEffect(() => {
-    const c = localStorage.getItem('sidebar.collapsed');
-    const o = localStorage.getItem('sidebar.groups');
-    if (c) setCollapsed(c === 'true');
-    if (o) setOpenGroups(JSON.parse(o));
-
-    const handleState = (e: Event) => {
-      const d = (e as CustomEvent).detail as { collapsed?: boolean };
-      if (typeof d?.collapsed === 'boolean') {
-        setCollapsed(d.collapsed);
-      }
-    };
-    window.addEventListener('sidebar:state', handleState as EventListener);
-    return () => {
-      window.removeEventListener('sidebar:state', handleState as EventListener);
-    };
-  }, []);
-
-  useEffect(() => {
-    localStorage.setItem('sidebar.collapsed', String(collapsed))
-    window.dispatchEvent(
-      new CustomEvent('sidebar:state', { detail: { collapsed } })
-    )
-  }, [collapsed])
-
-  useEffect(() => {
-    localStorage.setItem('sidebar.groups', JSON.stringify(openGroups))
-  }, [openGroups])
+    try {
+      setOpenGroups(JSON.parse(localStorage.getItem('sidebar.groups') || '{}'))
+    } catch {
+      /* An old preference can be discarded. */
+    }
+  }, [])
 
   useEffect(() => {
     NAV.forEach((item) => {
@@ -269,36 +257,19 @@ export default function Sidebar() {
     })
   }, [pathname])
 
-  useEffect(() => {
-    const checkSession = async () => {
-      try {
-        const { user } = await checkAuth();
-        setShowLogout(!!user || isAdminRoute);
-      } catch (error) {
-        console.error("Failed to fetch user session in Sidebar:", error);
-        setShowLogout(isAdminRoute);
-      }
-    };
-    checkSession();
-  }, [isAdminRoute]);
-
   const toggleGroup = (label: string) =>
-    setOpenGroups((prev) => ({ ...prev, [label]: !prev[label] }))
+    setOpenGroups((prev) => {
+      const next = { ...prev, [label]: !prev[label] }
+      localStorage.setItem('sidebar.groups', JSON.stringify(next))
+      return next
+    })
 
   return (
-    <aside
-      className={cn(
-        'fixed left-0 top-14 z-30 h-[calc(100vh-3.5rem)] flex flex-col border-r bg-sidebar text-sidebar-foreground border-sidebar-border',
-        collapsed ? 'w-16' : 'w-64',
-        'transition-[width] duration-200'
-      )}
-    >
+    <aside className="flex h-full min-h-0 flex-col bg-sidebar text-sidebar-foreground">
       {/* nav */}
       <nav
         className="flex-1 px-2 py-4 space-y-1 overflow-y-auto custom-scroll"
-        style={{
-          maxHeight: 'calc(100vh - 112px)',
-        }}
+        aria-label="Workspace pages"
       >
         {NAV.map((item) => {
           const activeParent =
@@ -313,6 +284,9 @@ export default function Sidebar() {
               <Link
                 key={item.label}
                 href={item.href!}
+                aria-label={item.label}
+                title={collapsed ? item.label : undefined}
+                onClick={onNavigate}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
                   'group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium',
@@ -341,13 +315,15 @@ export default function Sidebar() {
               <button
                 onClick={() => {
                   if (collapsed) {
-                    setCollapsed(false)
+                    onExpand()
                     setOpenGroups((prev) => ({ ...prev, [item.label]: true }))
                     return
                   }
                   toggleGroup(item.label)
                 }}
-                aria-expanded={open}
+                aria-label={item.label}
+                title={collapsed ? item.label : undefined}
+                aria-expanded={!collapsed && open}
                 className={cn(
                   'w-full relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium',
                   'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
@@ -388,6 +364,7 @@ export default function Sidebar() {
                       <Link
                         key={ch.label}
                         href={ch.href!}
+                        onClick={onNavigate}
                         aria-current={chActive ? 'page' : undefined}
                         className={cn(
                           'block rounded-md px-2 py-1.5 text-sm',
@@ -454,21 +431,11 @@ export default function Sidebar() {
                 System Default
               </DropdownMenuRadioItem>
             </DropdownMenuRadioGroup>
-            {showLogout && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onClick={async () => {
-                    await signOutAction()
-                    setShowLogout(false)
-                  }}
-                  className="text-destructive focus:text-destructive"
-                >
-                  <LogOut className="h-4 w-4" />
-                  Log Out
-                </DropdownMenuItem>
-              </>
-            )}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => void signOutAction()}>
+              <LogOut className="h-4 w-4" />
+              Sign out
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

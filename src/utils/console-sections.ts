@@ -1,8 +1,3 @@
-// The public dashboard mirrors the old admin console: one at-a-glance page per
-// console area. This registry drives the sidebar, the section API, and the
-// redirects from legacy admin URLs. It has no runtime dependencies so the
-// request proxy can import it.
-
 export const CONSOLE_SECTION_SLUGS = [
   'captions',
   'caption-requests',
@@ -35,8 +30,7 @@ export type ConsoleSectionInfo = {
   subtitle: string
   group: string
   icon: ConsoleSectionIcon
-  /** Old admin console paths (and their sub-paths) that now lead here. */
-  legacyPaths: string[]
+  workspacePath: string
 }
 
 export const CONSOLE_SECTIONS: Record<ConsoleSectionSlug, ConsoleSectionInfo> =
@@ -49,7 +43,7 @@ export const CONSOLE_SECTIONS: Record<ConsoleSectionSlug, ConsoleSectionInfo> =
         'Caption output, visibility, likes, and the humor flavors behind them.',
       group: 'Captions',
       icon: 'captions',
-      legacyPaths: ['/captions', '/caption', '/caption-examples', '/insights'],
+      workspacePath: '/captions',
     },
     'caption-requests': {
       slug: 'caption-requests',
@@ -59,12 +53,7 @@ export const CONSOLE_SECTIONS: Record<ConsoleSectionSlug, ConsoleSectionInfo> =
         'Who is asking for captions, for which images, and how many come back.',
       group: 'Captions',
       icon: 'requests',
-      legacyPaths: [
-        '/caption-requests',
-        '/caption-request',
-        '/caption-jobs',
-        '/caption-job',
-      ],
+      workspacePath: '/caption-requests',
     },
     images: {
       slug: 'images',
@@ -74,14 +63,7 @@ export const CONSOLE_SECTIONS: Record<ConsoleSectionSlug, ConsoleSectionInfo> =
         'Public image uploads, common-use categories, and the most captioned images.',
       group: 'Images',
       icon: 'images',
-      legacyPaths: [
-        '/images',
-        '/image',
-        '/image-categories',
-        '/common-use',
-        '/external-image-replacement-jobs',
-        '/user-images',
-      ],
+      workspacePath: '/images',
     },
     communities: {
       slug: 'communities',
@@ -91,11 +73,7 @@ export const CONSOLE_SECTIONS: Record<ConsoleSectionSlug, ConsoleSectionInfo> =
         'Communities, their context entries, and how contexts are tagged.',
       group: 'Communities',
       icon: 'communities',
-      legacyPaths: [
-        '/communities',
-        '/community-contexts',
-        '/community-context-tags',
-      ],
+      workspacePath: '/communities',
     },
     studies: {
       slug: 'studies',
@@ -105,15 +83,7 @@ export const CONSOLE_SECTIONS: Record<ConsoleSectionSlug, ConsoleSectionInfo> =
         'Study voting activity, participation, and how funny captions were rated.',
       group: 'Studies',
       icon: 'studies',
-      legacyPaths: [
-        '/studies',
-        '/study',
-        '/study-image-sets',
-        '/study-image-set',
-        '/study-caption-mappings',
-        '/study-quick',
-        '/experiments',
-      ],
+      workspacePath: '/studies',
     },
     'humor-flavors': {
       slug: 'humor-flavors',
@@ -123,14 +93,7 @@ export const CONSOLE_SECTIONS: Record<ConsoleSectionSlug, ConsoleSectionInfo> =
         'Humor flavors, their prompt steps, themes, and which flavors produce captions.',
       group: 'Humor Pipeline',
       icon: 'humor',
-      legacyPaths: [
-        '/humor-flavors',
-        '/humor-flavor',
-        '/humor-themes',
-        '/humor-mix',
-        '/humor-management',
-        '/image-humor-potential-prompts',
-      ],
+      workspacePath: '/humor-flavors',
     },
     'llm-prompt-chains': {
       slug: 'llm-prompt-chains',
@@ -140,7 +103,7 @@ export const CONSOLE_SECTIONS: Record<ConsoleSectionSlug, ConsoleSectionInfo> =
         'Prompt chain runs, their steps and duration, and the captions they produce.',
       group: 'LLM',
       icon: 'chains',
-      legacyPaths: ['/llm-prompt-chains', '/llm-prompt-chain'],
+      workspacePath: '/llm-prompt-chains',
     },
     'llm-responses': {
       slug: 'llm-responses',
@@ -149,7 +112,7 @@ export const CONSOLE_SECTIONS: Record<ConsoleSectionSlug, ConsoleSectionInfo> =
       subtitle: 'Model responses by provider and model, with processing times.',
       group: 'LLM',
       icon: 'models',
-      legacyPaths: ['/llm-responses', '/llm-models', '/llm-providers'],
+      workspacePath: '/llm-responses',
     },
     moderation: {
       slug: 'moderation',
@@ -158,7 +121,7 @@ export const CONSOLE_SECTIONS: Record<ConsoleSectionSlug, ConsoleSectionInfo> =
       subtitle: 'Reported content, bug reports, and app errors over time.',
       group: 'Content Moderation',
       icon: 'moderation',
-      legacyPaths: ['/reported-captions', '/reported-images', '/bug-reports'],
+      workspacePath: '/reported-captions',
     },
   }
 
@@ -179,17 +142,3 @@ export const CONSOLE_NAV_GROUPS: {
   { label: 'LLM', sections: ['llm-prompt-chains', 'llm-responses'] },
   { label: 'Content Moderation', sections: ['moderation'] },
 ]
-
-/** The public dashboard page that replaces a legacy admin console URL. */
-export function dashboardPathForLegacy(pathname: string): string {
-  const path = pathname.replace(/\/+$/, '') || '/'
-  for (const slug of CONSOLE_SECTION_SLUGS) {
-    if (
-      CONSOLE_SECTIONS[slug].legacyPaths.some(
-        (legacy) => path === legacy || path.startsWith(`${legacy}/`)
-      )
-    )
-      return `/overview/${slug}`
-  }
-  return '/overview'
-}

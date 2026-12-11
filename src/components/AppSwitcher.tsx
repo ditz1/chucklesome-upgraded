@@ -28,13 +28,13 @@ export function AppSwitcher() {
 
   const getAppUrl = (appId: string) => {
     if (!mounted || typeof window === "undefined") return "#";
+    if (appId === "chucklesome") return "/admin";
     const host = window.location.hostname;
     const isLocal = host === "localhost" || host === "127.0.0.1";
     const isStaging = host.includes("almostcrackd.ai") || host.includes("slightlyhumorous.org");
 
     if (isLocal) {
       switch (appId) {
-        case "chucklesome": return "http://localhost:3001";
         case "toosoon": return "http://localhost:3003";
         case "lolreport": return "http://localhost:3007";
         case "puniversity": return "http://localhost:3000";
@@ -43,7 +43,6 @@ export function AppSwitcher() {
 
     if (isStaging) {
       switch (appId) {
-        case "chucklesome": return "https://admin.almostcrackd.ai";
         case "toosoon": return "https://matrix.almostcrackd.ai";
         case "lolreport": return "https://stats.slightlyhumorous.org";
         case "puniversity": return "https://brain.almostcrackd.ai";
@@ -52,7 +51,6 @@ export function AppSwitcher() {
 
     // Production fallback
     switch (appId) {
-      case "chucklesome": return "https://admin.crackd.ai";
       case "toosoon": return "https://matrix.crackd.ai";
       case "lolreport": return "https://stats.humorstudy.org";
       case "puniversity": return "https://brain.crackd.ai";
@@ -86,7 +84,7 @@ export function AppSwitcher() {
       </button>
  
       {isOpen && (
-        <div className="absolute right-0 top-full mt-2 w-80 origin-top-right overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xl focus:outline-none z-50 dark:border-zinc-800 dark:bg-zinc-950">
+        <div className="absolute right-0 top-full mt-2 w-64 max-w-[calc(100vw-4.5rem)] origin-top-right overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xl focus:outline-none z-50 dark:border-zinc-800 dark:bg-zinc-950">
           <div className="border-b border-zinc-100 bg-zinc-50/50 px-4 py-3 dark:border-zinc-800 dark:bg-zinc-900/50">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Apps</h3>
           </div>

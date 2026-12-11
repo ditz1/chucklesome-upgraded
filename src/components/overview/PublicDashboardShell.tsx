@@ -1,11 +1,14 @@
 'use client'
 
+import { useSidebarPreference } from '@/hooks/useSidebarPreference'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
   ChevronDown,
+  Flag,
+  PanelsTopLeft,
   Cpu,
   FlaskConical,
   Home,
@@ -17,10 +20,17 @@ import {
   ShieldAlert,
   Sparkles,
   Users,
-  X,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { SupportLinks } from '@/components/SupportLinks'
+import {
+  Sheet,
+  SheetContent,
+  SheetTitle,
+  SheetTrigger,
+} from '@/components/ui/sheet'
 import { ModeToggle } from '@/components/button/ModeToggle'
+import TimezoneSelect from '@/components/TimezoneSelect'
 import { useTimeZone } from '@/components/TimeZoneContext'
 import { cn } from '@/lib/utils'
 import { DashboardSelectionProvider } from './DashboardSelectionContext'
@@ -45,29 +55,10 @@ const GROUP_ICONS: Record<string, LucideIcon> = {
 
 const HEADER_HEIGHT = 'top-14'
 const DESKTOP_QUERY = '(min-width: 1024px)'
-// Same key as the original admin console, so the choice carries over.
-const COLLAPSED_KEY = 'sidebar.collapsed'
-const COLLAPSED_EVENT = 'dashboard:sidebar-collapsed'
-
 function subscribeToDesktop(onChange: () => void) {
   const media = window.matchMedia(DESKTOP_QUERY)
   media.addEventListener('change', onChange)
   return () => media.removeEventListener('change', onChange)
-}
-
-// Also follows changes made in other tabs (the storage event).
-function subscribeToCollapsed(onChange: () => void) {
-  window.addEventListener(COLLAPSED_EVENT, onChange)
-  window.addEventListener('storage', onChange)
-  return () => {
-    window.removeEventListener(COLLAPSED_EVENT, onChange)
-    window.removeEventListener('storage', onChange)
-  }
-}
-
-function setSidebarCollapsed(collapsed: boolean) {
-  localStorage.setItem(COLLAPSED_KEY, String(collapsed))
-  window.dispatchEvent(new Event(COLLAPSED_EVENT))
 }
 
 // Styled after the original admin console sidebar: a thin accent bar marks the
@@ -100,7 +91,7 @@ function LeafLink({
         'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         active
-          ? 'bg-primary/10 text-sidebar-accent-foreground'
+          ? 'bg-sidebar-accent text-sidebar-accent-foreground'
           : 'text-sidebar-foreground/75'
       )}
     >
@@ -108,7 +99,7 @@ function LeafLink({
         aria-hidden="true"
         className={cn(
           'absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2',
-          active ? 'bg-primary' : 'bg-transparent'
+          active ? 'bg-sidebar-primary' : 'bg-transparent'
         )}
       />
       <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
@@ -159,8 +150,7 @@ function DashboardNav({
         const activeGroup = group.sections.some(
           (slug) => pathname === `/overview/${slug}`
         )
-        const open =
-          !collapsed && (activeGroup || !closed.includes(group.label))
+        const open = !collapsed && !closed.includes(group.label)
         const listId = `nav-group-${group.label.toLowerCase().replace(/\W+/g, '-')}`
         return (
           <div key={group.label}>
@@ -241,7 +231,7 @@ function DashboardNav({
                         'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
                         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                         active
-                          ? 'bg-primary/10 font-medium text-sidebar-accent-foreground'
+                          ? 'bg-sidebar-accent font-medium text-sidebar-accent-foreground'
                           : 'text-sidebar-foreground/75'
                       )}
                     >
@@ -254,6 +244,24 @@ function DashboardNav({
           </div>
         )
       })}
+      <div className="mt-4 space-y-1 border-t border-sidebar-border pt-3">
+        <LeafLink
+          href="/admin"
+          label="Admin workspace"
+          icon={PanelsTopLeft}
+          active={false}
+          collapsed={collapsed}
+          onNavigate={onNavigate}
+        />
+        <LeafLink
+          href="/report"
+          label="Submit a report"
+          icon={Flag}
+          active={false}
+          collapsed={collapsed}
+          onNavigate={onNavigate}
+        />
+      </div>
     </nav>
   )
 }
@@ -270,11 +278,7 @@ export default function PublicDashboardShell({
     () => window.matchMedia(DESKTOP_QUERY).matches,
     () => false
   )
-  const collapsed = useSyncExternalStore(
-    subscribeToCollapsed,
-    () => localStorage.getItem(COLLAPSED_KEY) === 'true',
-    () => false
-  )
+  const [collapsed, setSidebarCollapsed] = useSidebarPreference()
   // The slide-out menu only exists on small screens.
   const [mobileMenuOpen, setMenuOpen] = useState(false)
   const menuOpen = mobileMenuOpen && !isDesktop
@@ -287,61 +291,52 @@ export default function PublicDashboardShell({
     return () => cancelAnimationFrame(frame)
   }, [])
 
-  const toggleNavigation = () => {
-    if (isDesktop) {
-      setSidebarCollapsed(!collapsed)
-      setMenuOpen(false)
-    } else setMenuOpen((open) => !open)
-  }
-  // The mobile menu always shows labels; collapsing applies on desktop only.
-  const navCollapsed = collapsed && isDesktop
-
-  useEffect(() => {
-    if (!menuOpen) return
-    const close = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMenuOpen(false)
-    }
-    document.addEventListener('keydown', close)
-    return () => document.removeEventListener('keydown', close)
-  }, [menuOpen])
-
   return (
     <DashboardSelectionProvider>
       <div
         className="min-h-screen bg-background"
         style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}
       >
-        <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between gap-3 border-b bg-background px-4">
+        <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between gap-1 border-b bg-card px-2 sm:gap-3 sm:px-4">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <button
               type="button"
-              className="rounded-md p-2 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label={
-                isDesktop
-                  ? collapsed
-                    ? 'Expand sidebar'
-                    : 'Collapse sidebar'
-                  : menuOpen
-                    ? 'Close navigation'
-                    : 'Open navigation'
-              }
-              aria-expanded={isDesktop ? !collapsed : menuOpen}
+              className="hidden rounded-md p-2 hover:bg-muted lg:inline-flex"
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-expanded={!collapsed}
               aria-controls="dashboard-navigation"
-              title={
-                isDesktop
-                  ? collapsed
-                    ? 'Expand sidebar'
-                    : 'Collapse sidebar'
-                  : undefined
-              }
-              onClick={toggleNavigation}
+              onClick={() => setSidebarCollapsed(!collapsed)}
             >
-              {menuOpen && !isDesktop ? (
-                <X aria-hidden="true" className="h-5 w-5" />
-              ) : (
-                <Menu aria-hidden="true" className="h-5 w-5" />
-              )}
+              <Menu aria-hidden="true" className="h-5 w-5" />
             </button>
+            <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+              <SheetTrigger asChild>
+                <button
+                  type="button"
+                  className="rounded-md p-2 hover:bg-muted lg:hidden"
+                  aria-label="Open navigation"
+                >
+                  <Menu aria-hidden="true" className="h-5 w-5" />
+                </button>
+              </SheetTrigger>
+              <SheetContent
+                side="left"
+                className="w-72 overflow-y-auto bg-sidebar p-3 text-sidebar-foreground"
+              >
+                <SheetTitle className="px-3 py-2 text-sidebar-foreground">
+                  Dashboard navigation
+                </SheetTitle>
+                <DashboardNav
+                  pathname={pathname}
+                  collapsed={false}
+                  onExpand={() => {}}
+                  onNavigate={() => setMenuOpen(false)}
+                />
+                <div className="mt-4 border-t border-sidebar-border px-2 pt-4 sm:hidden">
+                  <TimezoneSelect />
+                </div>
+              </SheetContent>
+            </Sheet>
             <Link
               href="/overview"
               className="flex items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -357,7 +352,7 @@ export default function PublicDashboardShell({
               </span>
             </Link>
             <span className="hidden border-l pl-3 text-xs text-muted-foreground sm:inline">
-              Public dashboard · Read only
+              Public dashboard
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -368,7 +363,7 @@ export default function PublicDashboardShell({
               id="dashboard-timezone"
               value={timeZone}
               onChange={(event) => setTimeZone(event.target.value)}
-              className="h-9 max-w-28 rounded-md border bg-background px-2 text-xs focus:outline-none focus:ring-2 focus:ring-ring sm:max-w-52"
+              className="hidden h-9 max-w-28 rounded-md sm:block border bg-background px-2 text-xs focus:outline-none focus:ring-2 focus:ring-ring sm:max-w-52"
             >
               {timeZoneOptions.map((zone) => (
                 <option key={zone} value={zone}>
@@ -387,29 +382,16 @@ export default function PublicDashboardShell({
             HEADER_HEIGHT,
             collapsed && 'lg:w-16',
             animate && 'transition-[width] duration-200',
-            menuOpen ? 'block' : 'hidden lg:block'
+            'hidden lg:block'
           )}
         >
           <DashboardNav
             pathname={pathname}
-            collapsed={navCollapsed}
+            collapsed={collapsed}
             onExpand={() => setSidebarCollapsed(false)}
             onNavigate={() => setMenuOpen(false)}
           />
         </aside>
-        {menuOpen && (
-          <button
-            type="button"
-            aria-label="Close navigation"
-            tabIndex={-1}
-            className={cn(
-              'fixed inset-x-0 bottom-0 z-20 bg-black/40 lg:hidden',
-              HEADER_HEIGHT
-            )}
-            onClick={() => setMenuOpen(false)}
-          />
-        )}
-
         <main
           className={cn(
             'min-w-0 px-4 pb-6 pt-20 sm:px-6 lg:px-8 lg:pb-8 lg:pt-[5.5rem]',
@@ -420,8 +402,7 @@ export default function PublicDashboardShell({
           <div className="mx-auto max-w-screen-2xl">
             {children}
             <footer className="mt-8 border-t pt-4 text-center text-xs text-muted-foreground">
-              A public view of Chucklesome · Filters and refresh only change
-              this view
+              <SupportLinks />
             </footer>
           </div>
         </main>

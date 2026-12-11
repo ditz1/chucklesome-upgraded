@@ -1,5 +1,7 @@
 'use client'
 
+import Link from 'next/link'
+import { Button } from '@/components/ui/button'
 import {
   Activity,
   Bug,
@@ -173,6 +175,18 @@ export default function ConsoleSectionDashboard({
         subtitle={info.subtitle}
         loading={loading}
         onRefresh={refresh}
+        actions={
+          <>
+            {section === 'moderation' && (
+              <Button size="sm" asChild>
+                <Link href="/report">Submit a report</Link>
+              </Button>
+            )}
+            <Button size="sm" variant="outline" asChild>
+              <Link href={info.workspacePath}>Open in workspace</Link>
+            </Button>
+          </>
+        }
       />
       <DashboardDateFilters
         range={data?.range}

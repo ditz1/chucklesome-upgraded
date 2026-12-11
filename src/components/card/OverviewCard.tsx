@@ -56,16 +56,18 @@ export default function OverviewCard({
           <Skeleton className="h-9 w-24" />
         ) : (
           <p
-            className="text-3xl font-semibold tabular-nums tracking-tight text-foreground"
+            className="text-2xl sm:text-3xl font-semibold tabular-nums tracking-tight text-foreground"
             title={unavailable ? "Couldn't load this total" : contentTitle}
           >
             {formattedContent}
           </p>
         )}
       </CardContent>
-      <CardFooter className="px-4 pb-4 text-xs tracking-normal">
-        {isLoading ? <Skeleton className="h-3 w-32" /> : <p>{footer}</p>}
-      </CardFooter>
+      {(footer || isLoading) && (
+        <CardFooter className="px-4 pb-4 text-xs tracking-normal">
+          {isLoading ? <Skeleton className="h-3 w-32" /> : <p>{footer}</p>}
+        </CardFooter>
+      )}
     </Card>
   )
 }

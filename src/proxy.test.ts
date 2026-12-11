@@ -1,107 +1,109 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 import { proxy } from './proxy'
+import { authDestination } from './utils/auth-destination'
 
-describe('public read-only routing', () => {
+const { getUser, maybeSingle } = vi.hoisted(() => ({
+  getUser: vi.fn(),
+  maybeSingle: vi.fn(),
+}))
+vi.mock('@supabase/ssr', () => ({
+  createServerClient: () => ({
+    auth: { getUser },
+    from: () => ({ select: () => ({ eq: () => ({ maybeSingle }) }) }),
+  }),
+}))
+vi.mock('@/utils/supabase/config', () => ({
+  getSupabaseConfig: () => ({
+    supabaseUrl: 'https://example.supabase.co',
+    supabaseKey: 'public',
+  }),
+}))
+const request = (path: string, method = 'GET') =>
+  new NextRequest('https://example.com' + path, { method })
+
+beforeEach(() => {
+  getUser.mockReset().mockResolvedValue({ data: { user: null } })
+  maybeSingle.mockReset()
+})
+describe('workspace and public routing', () => {
   it.each([
     '/',
     '/overview',
-    '/api/overview',
-    '/overview/captions',
-    '/overview/caption-requests',
-    '/overview/llm-prompt-chains',
+    '/overview/moderation',
     '/api/overview/studies',
-    '/api/overview/moderation',
-    '/icon',
-    '/apple-icon',
-  ])('serves %s without requiring a session', async (path) => {
-    const response = await proxy(new NextRequest(`https://example.com${path}`))
-    expect(response.headers.get('x-middleware-next')).toBe('1')
-    expect(response.headers.get('Location')).toBeNull()
+    '/report',
+    '/sign-in',
+    '/reset-password',
+    '/auth/callback',
+  ])('serves %s without an account', async (path) => {
+    expect((await proxy(request(path))).headers.get('x-middleware-next')).toBe(
+      '1'
+    )
+    expect(getUser).not.toHaveBeenCalled()
   })
-
   it.each([
-    '/users',
-    '/users/bulk-permissions',
-    '/demographics',
+    '/overview',
+    '/api/overview/captions',
+    '/report',
     '/sign-in',
     '/auth/callback',
-    '/overview/not-a-section',
-  ])('redirects the legacy %s page to the public overview', async (path) => {
-    const response = await proxy(new NextRequest(`https://example.com${path}`))
-    expect(response.headers.get('Location')).toBe(
-      'https://example.com/overview'
+    '/_next/static/file',
+  ])('blocks server action POSTs on %s', async (path) => {
+    expect((await proxy(request(path, 'POST'))).status).toBe(405)
+  })
+  it.each([
+    '/users',
+    '/caption/abc',
+    '/terms',
+    '/bug-reports',
+    '/study/wizard?step=2',
+  ])('preserves the destination after sign-in for %s', async (path) => {
+    const response = await proxy(request(path))
+    const url = new URL(response.headers.get('location')!)
+    expect(url.pathname).toBe('/sign-in')
+    expect(url.searchParams.get('next')).toBe(path)
+  })
+  it('denies anonymous and regular account writes and allows superadmins', async () => {
+    const path = '/api/admin/users/role'
+    expect((await proxy(request(path, 'POST'))).status).toBe(401)
+    getUser.mockResolvedValue({ data: { user: { id: 'user' } } })
+    maybeSingle.mockResolvedValue({ data: { is_superadmin: false } })
+    expect((await proxy(request(path, 'POST'))).status).toBe(403)
+    maybeSingle.mockResolvedValue({ data: { is_superadmin: true } })
+    expect(
+      (await proxy(request(path, 'POST'))).headers.get('x-middleware-next')
+    ).toBe('1')
+    expect(
+      (await proxy(request('/terms', 'POST'))).headers.get('x-middleware-next')
+    ).toBe('1')
+  })
+  it('keeps protected data closed when the account service fails', async () => {
+    getUser.mockRejectedValue(new Error('Unavailable'))
+    expect((await proxy(request('/api/admin/users/role', 'POST'))).status).toBe(
+      503
     )
   })
-
-  it.each([
-    ['/captions', '/overview/captions'],
-    ['/caption-request/12', '/overview/caption-requests'],
-    ['/study-quick', '/overview/studies'],
-    ['/humor-flavor/3/steps/new', '/overview/humor-flavors'],
-    ['/llm-prompt-chains', '/overview/llm-prompt-chains'],
-    ['/llm-providers', '/overview/llm-responses'],
-    ['/reported-images', '/overview/moderation'],
-  ])(
-    'redirects the legacy %s page to its dashboard page',
-    async (path, destination) => {
-      const response = await proxy(
-        new NextRequest(`https://example.com${path}?tab=1`)
+  it('lets authenticated-job handlers check bearer requests', async () => {
+    expect(
+      (await proxy(request('/api/study-quick/jobs', 'POST'))).headers.get(
+        'x-middleware-next'
       )
-      expect(response.headers.get('Location')).toBe(
-        `https://example.com${destination}`
-      )
-    }
-  )
-
-  it.each(['POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'])(
-    'rejects %s requests even with an existing session and server-action header',
-    async (method) => {
-      for (const path of [
-        '/',
-        '/overview',
-        '/api/overview',
-        '/api/overview/captions',
-        '/overview/studies',
-        '/api/admin/users/role',
-        '/api/study-quick/jobs',
-        '/api/images/file-upload/complete',
-        '/favicon.ico',
-        '/_next/static/not-a-page',
-      ]) {
-        const response = await proxy(
-          new NextRequest(`https://example.com${path}`, {
-            method,
-            headers: {
-              cookie: 'existing-admin-session=token',
-              'Next-Action': 'legacy-mutation',
-            },
-          })
-        )
-        expect(response.status).toBe(405)
-        expect(response.headers.get('Allow')).toBe('GET, HEAD')
-        expect(response.headers.get('x-middleware-next')).toBeNull()
-      }
-    }
-  )
-
-  it.each([
-    '/api/admin/users/role',
-    '/api/dedupe/bucket-names',
-    '/api/external-image-replacement-jobs',
-    '/api/study-quick/jobs',
-    '/api/overview/users',
-    '/api/overview/captions/extra',
-  ])('does not expose the legacy %s API', async (path) => {
-    const response = await proxy(new NextRequest(`https://example.com${path}`))
-    expect(response.status).toBe(404)
-    expect(response.headers.get('x-middleware-next')).toBeNull()
+    ).toBe('1')
   })
-
-  it('allows a read-only HEAD request', async () => {
-    const response = await proxy(
-      new NextRequest('https://example.com/overview', { method: 'HEAD' })
+})
+describe('account return links', () => {
+  it.each([
+    'https://elsewhere.test',
+    '//elsewhere.test',
+    '/..//elsewhere.test',
+    '/\\elsewhere.test',
+  ])('rejects an external destination', (value) =>
+    expect(authDestination(value)).toBe('/admin')
+  )
+  it('keeps a selected report target', () => {
+    expect(authDestination('/report?type=image&id=42')).toBe(
+      '/report?type=image&id=42'
     )
-    expect(response.headers.get('x-middleware-next')).toBe('1')
   })
 })

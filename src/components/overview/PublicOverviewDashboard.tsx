@@ -1,5 +1,8 @@
 'use client'
 
+import Link from 'next/link'
+import { Button } from '@/components/ui/button'
+
 import { useState } from 'react'
 import {
   Activity,
@@ -108,6 +111,11 @@ export default function PublicOverviewDashboard() {
         subtitle="Content, community, and activity at a glance."
         loading={loading}
         onRefresh={refresh}
+        actions={
+          <Button size="sm" asChild>
+            <Link href="/admin">Open admin workspace</Link>
+          </Button>
+        }
       />
       <DashboardDateFilters
         range={data?.range}
@@ -485,6 +493,14 @@ export default function PublicOverviewDashboard() {
                 </span>
               </div>
             </div>
+          )}
+          {selectedCaption && (
+            <Link
+              className="text-sm text-primary underline"
+              href={'/report?type=caption&id=' + selectedCaption.id}
+            >
+              Report this caption
+            </Link>
           )}
         </DialogContent>
       </Dialog>

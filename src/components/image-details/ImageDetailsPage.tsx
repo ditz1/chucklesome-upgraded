@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useMemo, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -537,6 +538,7 @@ export default function ImageDetailsPage({ imageId }: ImageDetailsPageProps) {
           <div className="px-8 pt-8 pb-4 border-b">
             <div className="flex items-center justify-between">
               <h1 className="text-xl font-semibold">Image Details</h1>
+            <Link className="text-sm text-primary underline" href={'/report?type=image&id=' + imageId}>Report this image</Link>
               <div className="flex items-center gap-2">
                 <Button
                   variant="ghost"

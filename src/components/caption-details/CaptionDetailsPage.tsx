@@ -186,6 +186,7 @@ export default function CaptionDetailsPage({ captionId }: CaptionDetailsPageProp
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="page-title">Caption Details</h1>
+            <Link className="text-sm text-primary underline" href={'/report?type=caption&id=' + captionId}>Report this caption</Link>
             <p className="page-subtitle">Review caption metadata and related image.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">

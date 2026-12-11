@@ -2,10 +2,10 @@
 
 A Next.js project built with modern web technologies.
 
-## Public, read-only dashboard
+## Public dashboard and admin workspace
 
 This checkout serves the public dashboard at `/overview`; `/` redirects there.
-Visitors do not sign in. The dashboard shows public content, activity summaries,
+The public overview is available without signing in and shows public content, activity summaries,
 and anonymous member labels. Caption previews, date filters, timezone selection,
 and theme controls only change the view.
 
@@ -19,7 +19,7 @@ rankings all use that range. Popular captions must have been created within
 the range; their likes, shares, and screenshots are latest snapshot totals,
 not historical engagement totals.
 
-The deployed site needs no database credentials, local Supabase process, or
+The bundled public dashboard needs no database credentials, local Supabase process, or
 connection to your computer. Its bundled snapshot contains public caption
 previews, public record totals, and timestamp/member-label pairs for the full
 public activity history. The full SQL dump, private tables, contacts, original
@@ -32,7 +32,7 @@ The sidebar mirrors the old admin console. Besides the overview, each console
 area has its own at-a-glance page with summary cards, a daily chart, breakdowns,
 and top-ten tables (Id is always the first column):
 
-| Page | URL | Replaces admin pages |
+| Page | URL | Related workspace pages |
 | --- | --- | --- |
 | Captions | `/overview/captions` | Captions, Caption Examples, Insights |
 | Caption requests | `/overview/caption-requests` | Caption Requests, Caption Jobs |
@@ -44,10 +44,27 @@ and top-ten tables (Id is always the first column):
 | LLM models & responses | `/overview/llm-responses` | LLM Models, Providers, Responses |
 | Moderation & feedback | `/overview/moderation` | Reported Captions/Images, Bug Reports |
 
-Old admin URLs (including detail pages such as `/caption-request/42`) redirect to
-the matching page; Users, Clients, Terms, Whitelist, Demographics, and QR
-Generator redirect to the overview. The date range and timezone chosen on one
-page carry over to the others.
+The date range and timezone carry over between public pages. **Open in workspace**
+takes authorized staff to the corresponding live records. Original management
+URLs open the full tools after sign-in and preserve detail links and query filters.
+The original admin overview is at `/admin`.
+
+### Accounts, reports, and shared data
+
+Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+(or `NEXT_PUBLIC_SUPABASE_ANON_KEY`) to the same project used by the original
+installation. The workspace reads and writes those tables with the signed-in
+user's JWT. The public snapshots are independent of these live records.
+For a new installation, restore the supplied teaching bundle with its
+`RESTORE.md` instructions into an empty project. Register the installation's
+`/auth/callback` URL in Supabase for OAuth and recovery. Use the existing
+`profiles.is_superadmin` permission for staff.
+
+Any signed-in user can submit a bug, caption, or image report at `/report`.
+The form writes to the original moderation tables and returns the saved report
+ID. Staff review them at `/bug-reports`, `/reported-captions`, and
+`/reported-images`. The footer links to Crackd’s published Terms of Service
+and Privacy Policy. The workspace glossary remains at `/terms` and `/term-types`.
 
 Each page reads `GET /api/overview/{section}` with the same date and timezone
 parameters as `/api/overview`; unknown sections return 404. Its data comes from
@@ -80,10 +97,6 @@ the database count. It writes `src/data/chucklesome-public-snapshot.json.gz` and
 validation. The compressed data
 is bundled with the overview API through Next.js output file tracing. Redeploy the app to
 publish a refreshed snapshot; this import is never run by Vercel or during builds.
-
-The deployment rejects write methods, including legacy Server Action requests,
-and disables the old admin APIs. Old admin URLs redirect to the matching
-dashboard page (see above); sign-in URLs redirect to the public overview.
 
 API date filters are `days=7` (or `30`), `range=all`, or a paired
 `startDate=YYYY-MM-DD&endDate=YYYY-MM-DD`, plus `timeZone` (default `UTC`).

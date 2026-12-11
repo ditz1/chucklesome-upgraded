@@ -1,17 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
-import {
-  CONSOLE_SECTION_SLUGS,
-  dashboardPathForLegacy,
-} from '@/utils/console-sections'
+import { updateSession } from '@/utils/supabase/middleware'
 
-const PUBLIC_PATHS = new Set([
+const publicPages = new Set([
   '/',
   '/overview',
-  '/api/overview',
-  ...CONSOLE_SECTION_SLUGS.flatMap((section) => [
-    `/overview/${section}`,
-    `/api/overview/${section}`,
-  ]),
+  '/report',
+  '/sign-in',
+  '/forgot-password',
+  '/reset-password',
+  '/auth/callback',
   '/icon',
   '/apple-icon',
   '/favicon.ico',
@@ -22,18 +19,21 @@ const PUBLIC_PATHS = new Set([
   '/window.svg',
 ])
 
-export const config = {
-  matcher: ['/:path*'],
-}
+export const config = { matcher: ['/:path*'] }
 
 export async function proxy(request: NextRequest) {
-  const pathname = request.nextUrl.pathname
-
-  // This deployment is public and read-only. Block server-action POSTs as well
-  // as legacy mutation APIs before Next.js can invoke their handlers.
-  if (request.method !== 'GET' && request.method !== 'HEAD') {
+  const path = request.nextUrl.pathname
+  const publicRoute =
+    publicPages.has(path) ||
+    path.startsWith('/_next/') ||
+    path.startsWith('/overview/') ||
+    path === '/api/overview' ||
+    path.startsWith('/api/overview/')
+  if (publicRoute) {
+    if (request.method === 'GET' || request.method === 'HEAD')
+      return NextResponse.next()
     return NextResponse.json(
-      { error: 'This dashboard is read-only.' },
+      { error: 'Method not allowed.' },
       {
         status: 405,
         headers: { Allow: 'GET, HEAD' },
@@ -41,20 +41,16 @@ export async function proxy(request: NextRequest) {
     )
   }
 
-  if (pathname.startsWith('/_next/') || PUBLIC_PATHS.has(pathname)) {
+  // These API handlers validate bearer or cookie sessions and forward the
+  // verified user's JWT to the service that authorizes the operation.
+  if (
+    /^\/api\/(study-quick\/jobs|external-image-replacement-jobs)(\/|$)/.test(
+      path
+    ) ||
+    path === '/api/images/file-upload/prepare' ||
+    path === '/api/images/file-upload/complete'
+  ) {
     return NextResponse.next()
   }
-
-  if (pathname.startsWith('/api/')) {
-    return NextResponse.json(
-      { error: 'This endpoint is not available on the public dashboard.' },
-      { status: 404 }
-    )
-  }
-
-  // Legacy admin URLs lead to the matching public dashboard page; sign-in and
-  // any other URL lead to the overview.
-  return NextResponse.redirect(
-    new URL(dashboardPathForLegacy(pathname), request.url)
-  )
+  return updateSession(request)
 }

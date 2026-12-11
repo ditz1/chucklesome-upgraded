@@ -34,11 +34,11 @@ const getPalette = (): IconPalette => {
 
   if (isProd) {
     return {
-      bgStart: "#ef4444",
-      bgEnd: "#b91c1c",
+      bgStart: "#294e80",
+      bgEnd: "#102544",
       bubble: "#f8fafc",
       ink: "#0f172a",
-      label: "#b91c1c",
+      label: "#102544",
       tag: null,
     };
   }

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -162,7 +163,7 @@ export default function BugReports() {
       <div className="page-header">
         <h1 className="page-title">Bug Reports</h1>
         <p className="page-subtitle">
-          View and manage bug reports from users.
+          View and manage bug reports from users. <Link href="/report" className="text-primary underline">Submit a report</Link>
         </p>
       </div>
 

@@ -7,20 +7,10 @@ import { TimeZoneProvider } from '@/components/TimeZoneContext'
 const siteTitle =
   process.env.NEXT_PUBLIC_SITE_TITLE?.trim() ||
   'Chucklesome | Community overview'
-const appEnv =
-  process.env.NEXT_PUBLIC_ENVIRONMENT ||
-  process.env.NEXT_PUBLIC_APP_ENV ||
-  process.env.VERCEL_ENV ||
-  process.env.NEXT_PUBLIC_VERCEL_ENV ||
-  process.env.NODE_ENV ||
-  'development'
-const isProduction = appEnv.toLowerCase() === 'production'
-const colorEnv = isProduction ? 'production' : 'non-production'
-
 export const metadata: Metadata = {
   title: siteTitle,
   description:
-    'Public, read-only community stats and content from Chucklesome.',
+    'Community statistics, reporting, and administration for Chucklesome.',
 }
 
 export default function RootLayout({
@@ -29,14 +19,14 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" data-env={colorEnv} suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <head>
         <title>{siteTitle}</title>
       </head>
       <body className="min-h-screen" suppressHydrationWarning>
         <ThemeProvider
           attribute="class"
-          defaultTheme="system"
+          defaultTheme="dark"
           enableSystem
           disableTransitionOnChange
         >
